@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>games.lungdart.net</title>
+  <link rel="alternate" type="text/markdown" href="/agents.md" title="Instructions for AI agents">
+  <style>
+    :root { --bg: #fafaf7; --fg: #1d1d1f; --muted: #6b6b70; --line: #e3e3de; --accent: #e8590c; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.5 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    header, main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
+    header { display: flex; flex-wrap: wrap; align-items: baseline; gap: .75rem 1.5rem; }
+    h1 { margin: 0; font-size: 1.5rem; }
+    .agent { flex-basis: 100%; margin: 0; color: var(--muted); }
+    .agent a { color: var(--accent); }
+    .account { margin-left: auto; }
+    .account form { display: inline; }
+    button, .account a { font: inherit; background: none; border: 1px solid var(--line); border-radius: 6px;
+      padding: .25rem .75rem; cursor: pointer; color: inherit; text-decoration: none; }
+    .controls { display: flex; gap: .75rem; flex-wrap: wrap; margin-bottom: 1rem; }
+    input[type=search] { flex: 1; min-width: 200px; font: inherit; padding: .5rem .75rem;
+      border: 1px solid var(--line); border-radius: 6px; }
+    select { font: inherit; padding: .5rem; border: 1px solid var(--line); border-radius: 6px; background: white; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 1rem; }
+    .card { background: white; border: 1px solid var(--line); border-radius: 10px; overflow: hidden;
+      display: flex; flex-direction: column; }
+    .card > a { color: inherit; text-decoration: none; }
+    .thumb { aspect-ratio: 16/9; background: #eee; display: block; width: 100%; object-fit: cover; }
+    .body { padding: .6rem .75rem .75rem; display: flex; flex-direction: column; gap: .2rem; flex: 1; }
+    .title { font-weight: 600; }
+    .by { color: var(--muted); font-size: .85rem; }
+    .by a { color: inherit; }
+    .desc { font-size: .9rem; color: #3a3a3c; margin: 0; flex: 1; }
+    .fav { align-self: flex-start; border: none; padding: 0; font-size: .95rem; color: var(--muted); }
+    .fav[aria-pressed=true] { color: var(--accent); }
+    .fav:disabled { cursor: default; }
+    .empty { color: var(--muted); }
+    .me { display: inline-flex; align-items: center; gap: .5rem; }
+    #me-canvas { vertical-align: middle; }
+    dialog { border: 1px solid var(--line); border-radius: 12px; padding: 1.25rem; max-width: 420px; width: 92vw; }
+    dialog::backdrop { background: rgba(0, 0, 0, .4); }
+    .editor { display: grid; grid-template-columns: 140px 1fr; gap: 1rem; align-items: start; }
+    .editor canvas { background: #eef3f7; border-radius: 8px; }
+    .fields { display: grid; grid-template-columns: auto 1fr; gap: .4rem .6rem; align-items: center; font-size: .9rem; }
+    .fields input[type=text], .fields select { font: inherit; padding: .25rem .4rem; border: 1px solid var(--line);
+      border-radius: 6px; width: 100%; }
+    .fields input[type=color] { width: 100%; height: 1.8rem; padding: 0; border: 1px solid var(--line); border-radius: 6px; }
+    .actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+    #av-error { color: #c0392b; font-size: .85rem; margin: .5rem 0 0; min-height: 1.2em; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>games.lungdart.net</h1>
+    <span class="account me">
+      <canvas id="me-canvas" width="40" height="52" title="Your character"></canvas>
+      <button id="av-open" hidden>My character</button>
+      <span id="account"><a href="/login">Log in with GitHub</a></span>
+    </span>
+    <p class="agent" id="av-nudge" hidden>You're playing as <strong id="av-default-name"></strong>, the default
+      character. Log in to make your own.</p>
+    <p class="agent">Want to make a game? Ask your AI agent to read
+      <a href="/agents.md">games.lungdart.net/agents.md</a>.</p>
+  </header>
+  <main>
+    <div class="controls">
+      <input type="search" id="q" placeholder="Search games" aria-label="Search games">
+      <select id="sort" aria-label="Sort">
+        <option value="new">Newest</option>
+        <option value="fav">Most favourited</option>
+        <option value="mine">My favourites</option>
+      </select>
+    </div>
+    <div class="grid" id="grid"></div>
+    <p class="empty" id="empty" hidden>No games found.</p>
+  </main>
+  <dialog id="av-dialog">
+    <form method="dialog" id="av-form">
+      <h2 style="margin-top:0">My character</h2>
+      <p style="margin-top:0;color:var(--muted);font-size:.9rem">Games on this site use this as your player.</p>
+      <div class="editor">
+        <canvas id="av-preview" width="140" height="180"></canvas>
+        <div class="fields">
+          <label for="av-name">Name</label><input type="text" id="av-name" maxlength="20" required>
+          <label for="av-skin">Skin</label><input type="color" id="av-skin">
+          <label for="av-hair">Hair</label><input type="color" id="av-hair">
+          <label for="av-hairStyle">Style</label><select id="av-hairStyle"></select>
+          <label for="av-shirt">Shirt</label><input type="color" id="av-shirt">
+          <label for="av-pants">Pants</label><input type="color" id="av-pants">
+          <label for="av-shoes">Shoes</label><input type="color" id="av-shoes">
+          <label for="av-accessory">Extra</label><select id="av-accessory"></select>
+        </div>
+      </div>
+      <p id="av-error"></p>
+      <div class="actions">
+        <button type="button" id="av-cancel">Cancel</button>
+        <button type="submit">Save</button>
+      </div>
+    </form>
+  </dialog>
+  <script>
+    let games = [], me = null;
+    const $ = (id) => document.getElementById(id);
+
+    function el(tag, props = {}, ...kids) {
+      const e = Object.assign(document.createElement(tag), props);
+      e.append(...kids.filter((k) => k != null));
+      return e;
+    }
+
+    function card(g) {
+      const fav = el("button", {
+        className: "fav",
+        textContent: `★ ${g.favourites}`,
+        title: me ? "Favourite" : "Log in to favourite",
+        disabled: !me,
+      });
+      fav.setAttribute("aria-pressed", g.favourited);
+      fav.onclick = () => toggle(g);
+      const thumb = g.preview ? el("img", { className: "thumb", src: g.preview, alt: "", loading: "lazy" })
+                              : el("div", { className: "thumb" });
+      return el("div", { className: "card" },
+        el("a", { href: g.url }, thumb),
+        el("div", { className: "body" },
+          el("a", { href: g.url, className: "title", textContent: g.title }),
+          el("span", { className: "by" }, "by ",
+            el("a", { href: `https://${g.user}.${location.host}/`, textContent: g.user })),
+          el("p", { className: "desc", textContent: g.description }),
+          fav));
+    }
+
+    function render() {
+      const q = $("q").value.trim().toLowerCase();
+      const sort = $("sort").value;
+      let list = games.filter((g) => !q || `${g.title} ${g.description} ${g.user}`.toLowerCase().includes(q));
+      if (sort === "fav") list = [...list].sort((a, b) => b.favourites - a.favourites);
+      if (sort === "mine") list = list.filter((g) => g.favourited);
+      $("grid").replaceChildren(...list.map(card));
+      $("empty").hidden = list.length > 0;
+    }
+
+    async function toggle(g) {
+      const on = !g.favourited;
+      const res = await fetch(`/api/favourites/${g.user}/${g.slug}`, { method: on ? "PUT" : "DELETE" });
+      if (!res.ok) return;
+      g.favourited = on;
+      g.favourites += on ? 1 : -1;
+      render();
+    }
+
+    async function load() {
+      const data = await (await fetch("/api/games")).json();
+      games = data.games;
+      me = data.me;
+      if (me) {
+        $("account").replaceChildren(`${me} `,
+          el("form", { method: "post", action: "/logout" }, el("button", { textContent: "Log out" })), " ",
+          el("form", { method: "post", action: "/logout/all" },
+            el("button", { textContent: "Log out everywhere", title: "Also cancels every agent token" })));
+      } else {
+        $("sort").querySelector('[value="mine"]').disabled = true;
+      }
+      render();
+    }
+
+    $("q").addEventListener("input", render);
+    $("sort").addEventListener("change", render);
+    window.ready = load();
+  </script>
+  <script type="module">
+    import { getAvatar, drawAvatar, HAIR_STYLES, ACCESSORIES } from "/avatar.js";
+    const $ = (id) => document.getElementById(id);
+    const FIELDS = ["name", "skin", "hair", "hairStyle", "shirt", "pants", "shoes", "accessory"];
+
+    function show(canvas, a) {
+      const ctx = canvas.getContext("2d");
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      drawAvatar(ctx, a, canvas.width / 2, canvas.height - 4, (canvas.height - 8) * 12 / 13.5);
+    }
+    const fromForm = () => Object.fromEntries(FIELDS.map((f) => [f, $("av-" + f).value]));
+
+    for (const [id, list] of [["av-hairStyle", HAIR_STYLES], ["av-accessory", ACCESSORIES]])
+      $(id).append(...list.map((v) => Object.assign(document.createElement("option"), { value: v, textContent: v })));
+
+    let avatar = await getAvatar();
+    show($("me-canvas"), avatar);
+    await window.ready;
+    if (me) $("av-open").hidden = false;
+    else if (avatar.is_default) {
+      $("av-default-name").textContent = avatar.name;
+      $("av-nudge").hidden = false;
+    }
+
+    $("av-open").onclick = () => {
+      for (const f of FIELDS) $("av-" + f).value = avatar[f];
+      $("av-error").textContent = "";
+      show($("av-preview"), avatar);
+      $("av-dialog").showModal();
+    };
+    $("av-form").addEventListener("input", () => show($("av-preview"), fromForm()));
+    $("av-cancel").onclick = () => $("av-dialog").close();
+    $("av-form").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("/api/avatar", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(fromForm()),
+      });
+      const data = await res.json();
+      if (!res.ok) return void ($("av-error").textContent = data.error);
+      avatar = data;
+      show($("me-canvas"), avatar);
+      $("av-dialog").close();
+    });
+  </script>
+</body>
+</html>

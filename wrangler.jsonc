@@ -1,0 +1,28 @@
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "games-lungdart",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "routes": [
+    { "pattern": "games.lungdart.net/*", "zone_name": "lungdart.net" },
+    { "pattern": "*.games.lungdart.net/*", "zone_name": "lungdart.net" }
+  ],
+  "rules": [{ "type": "Text", "globs": ["**/*.md"], "fallthrough": true }],
+  "vars": {
+    "ROOT_DOMAIN": "games.lungdart.net",
+    "GITHUB_CLIENT_ID": "REPLACE_ME",
+    "R2_ACCOUNT_ID": "REPLACE_ME",
+    "R2_BUCKET_NAME": "games-lungdart"
+  },
+  // Secrets (wrangler secret put): GITHUB_CLIENT_SECRET, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "games",
+      "database_id": "REPLACE_ME",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "games-lungdart" }]
+}
