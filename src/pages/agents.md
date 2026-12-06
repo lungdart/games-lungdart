@@ -128,7 +128,6 @@ There is no version history.
 | `POST /api/logout` | Cancel the token you're using |
 | `POST /api/logout/all` | Cancel every token and browser login the user has |
 
-When you've finished publishing and the user doesn't need anything else, call `POST /api/logout`.
 If a token may have leaked (committed, logged or pasted somewhere), call `POST /api/logout/all`
 straight away and tell the user. They can also do this themselves with "Log out everywhere" on
 games.lungdart.net.
