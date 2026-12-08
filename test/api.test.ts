@@ -84,6 +84,32 @@ describe("publishing", () => {
     expect((await call("https://alice.games.lungdart.net/egg/")).status).toBe(404);
   });
 
+  it("adds social preview tags to a game's front page", async () => {
+    const t = await newUser("carla");
+    const withHead = (extra = "") => `<!doctype html><html><head><title>x</title>${extra}</head><body>hi</body></html>`;
+    const f = { "index.html": withHead(), "preview.png": "png", "about.html": withHead() };
+    await publish(t, "egg", f, `Egg "Dragon" <3`);
+    await upload("carla", "egg", f);
+    await done(t, "egg");
+
+    const page = await (await call("https://carla.games.lungdart.net/egg/")).text();
+    expect(page).toContain(`<meta property="og:title" content="Egg &quot;Dragon&quot; &lt;3">`);
+    expect(page).toContain(`<meta property="og:url" content="https://carla.games.lungdart.net/egg/">`);
+    expect(page).toMatch(/<meta property="og:image" content="https:\/\/carla\.games\.lungdart\.net\/egg\/preview\.png\?v=\d+">/);
+    expect(page).toContain(`<meta name="twitter:card" content="summary_large_image"></head>`);
+    expect(await (await call("https://carla.games.lungdart.net/egg/about.html")).text()).toBe(withHead());
+
+    // No preview image: a small card. A tag the game sets itself is left alone. An unclosed head still works.
+    const g = { "index.html": `<head><meta property="og:title" content="Mine"><body>hi` };
+    await publish(t, "plain", g);
+    await upload("carla", "plain", g);
+    await done(t, "plain");
+    const plain = await (await call("https://carla.games.lungdart.net/plain/")).text();
+    expect(plain.match(/og:title/g)).toHaveLength(1);
+    expect(plain).not.toContain("og:image");
+    expect(plain).toContain(`<meta name="twitter:card" content="summary">`);
+  });
+
   it("done reports missing files and deletes wrong-sized ones", async () => {
     const t = await newUser("bob");
     await publish(t, "egg");
