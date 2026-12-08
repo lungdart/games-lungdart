@@ -28,7 +28,7 @@ export async function serveGameFile(
   if (path === "" || path.endsWith("/")) path += "index.html";
 
   const row = await env.DB.prepare(
-    `SELECT g.updated_at, g.title, g.description,
+    `SELECT g.updated_at, g.title, g.description, g.preview_w, g.preview_h,
        EXISTS (SELECT 1 FROM files x WHERE x.username = f.username AND x.slug = f.slug AND x.path = 'preview.png') AS has_preview
      FROM files f
      JOIN games g ON g.username = f.username AND g.slug = f.slug
@@ -36,7 +36,7 @@ export async function serveGameFile(
      WHERE f.username = ? AND f.slug = ? AND f.path = ? AND u.banned = 0`,
   )
     .bind(username, slug, path)
-    .first<{ updated_at: number; title: string; description: string; has_preview: number }>();
+    .first<{ updated_at: number; title: string; description: string; has_preview: number; preview_w: number | null; preview_h: number | null }>();
   if (!row) return notFound();
 
   const cache = caches.default;
@@ -58,14 +58,22 @@ export async function serveGameFile(
   // The game's front page gets social preview tags, built from what the gallery already knows.
   if (path === "index.html" && req.method === "GET") {
     const url = `https://${username}.${env.ROOT_DOMAIN}/${slug}/`;
+    const image = row.has_preview ? `${url}preview.png?v=${row.updated_at}` : "";
     res = withCard(res, {
       "og:type": "website",
       "og:site_name": env.ROOT_DOMAIN,
       "og:title": row.title,
       "og:description": row.description,
       "og:url": url,
-      "og:image": row.has_preview ? `${url}preview.png?v=${row.updated_at}` : "",
-      "twitter:card": row.has_preview ? "summary_large_image" : "summary",
+      "og:image": image,
+      "og:image:type": image && "image/png",
+      "og:image:width": image && String(row.preview_w ?? ""),
+      "og:image:height": image && String(row.preview_h ?? ""),
+      "og:image:alt": image && row.title,
+      "twitter:card": image ? "summary_large_image" : "summary",
+      "twitter:title": row.title,
+      "twitter:description": row.description,
+      "twitter:image": image,
     });
     res.headers.delete("etag"); // the body is no longer the stored file
     res.headers.delete("content-length");

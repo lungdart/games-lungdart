@@ -117,8 +117,10 @@ export async function done(env: Env, user: User, slug: string): Promise<Response
   // Backstop in case an upload ever lands with a size other than the one signed into its link.
   if (wrongSize.length) await env.BUCKET.delete(wrongSize.map((p) => objectKey(user.username, slug, p)));
 
-  await env.DB.prepare("UPDATE games SET updated_at = ? WHERE username = ? AND slug = ?")
-    .bind(Date.now(), user.username, slug)
+  const hasPreview = files.some((f) => f.path === "preview.png") && ![...missing, ...wrongSize].includes("preview.png");
+  const size = hasPreview ? await pngSize(env, objectKey(user.username, slug, "preview.png")) : null;
+  await env.DB.prepare("UPDATE games SET updated_at = ?, preview_w = ?, preview_h = ? WHERE username = ? AND slug = ?")
+    .bind(Date.now(), size?.w ?? null, size?.h ?? null, user.username, slug)
     .run();
 
   if (missing.length || wrongSize.length)
@@ -127,6 +129,15 @@ export async function done(env: Env, user: User, slug: string): Promise<Response
       409,
     );
   return json({ status: "live", url: gameUrl(env, user.username, slug) });
+}
+
+// Width and height from a PNG's header, or null if the file isn't a PNG.
+async function pngSize(env: Env, key: string): Promise<{ w: number; h: number } | null> {
+  const obj = await env.BUCKET.get(key, { range: { offset: 0, length: 24 } });
+  if (!obj) return null;
+  const b = new DataView(await obj.arrayBuffer());
+  if (b.byteLength < 24 || b.getUint32(0) !== 0x89504e47 || b.getUint32(12) !== 0x49484452) return null;
+  return { w: b.getUint32(16), h: b.getUint32(20) };
 }
 
 // DELETE /api/games/:slug

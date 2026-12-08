@@ -87,16 +87,21 @@ describe("publishing", () => {
   it("adds social preview tags to a game's front page", async () => {
     const t = await newUser("carla");
     const withHead = (extra = "") => `<!doctype html><html><head><title>x</title>${extra}</head><body>hi</body></html>`;
-    const f = { "index.html": withHead(), "preview.png": "png", "about.html": withHead() };
+    const f = { "index.html": withHead(), "preview.png": "x".repeat(24), "about.html": withHead() };
     await publish(t, "egg", f, `Egg "Dragon" <3`);
     await upload("carla", "egg", f);
+    const png = new Uint8Array(24); // a PNG header saying 640×360
+    png.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 2, 128, 0, 0, 1, 104]);
+    await env.BUCKET.put("games/carla/egg/preview.png", png);
     await done(t, "egg");
 
     const page = await (await call("https://carla.games.lungdart.net/egg/")).text();
     expect(page).toContain(`<meta property="og:title" content="Egg &quot;Dragon&quot; &lt;3">`);
     expect(page).toContain(`<meta property="og:url" content="https://carla.games.lungdart.net/egg/">`);
     expect(page).toMatch(/<meta property="og:image" content="https:\/\/carla\.games\.lungdart\.net\/egg\/preview\.png\?v=\d+">/);
-    expect(page).toContain(`<meta name="twitter:card" content="summary_large_image"></head>`);
+    expect(page).toContain(`<meta property="og:image:width" content="640"><meta property="og:image:height" content="360">`);
+    expect(page).toContain(`<meta name="twitter:card" content="summary_large_image">`);
+    expect(page).toMatch(/<meta name="twitter:image" content="[^"]+"><\/head>/);
     expect(await (await call("https://carla.games.lungdart.net/egg/about.html")).text()).toBe(withHead());
 
     // No preview image: a small card. A tag the game sets itself is left alone. An unclosed head still works.
